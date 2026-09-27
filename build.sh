@@ -21,9 +21,6 @@ echo "======================================"
 echo "Push ${VERSION}"
 echo "======================================"
 
-docker push ${IMAGE_NAME}:${VERSION}
+#docker push ${IMAGE_NAME}:${VERSION}
 
-echo "======================================"
-echo "Push latest"
-echo "======================================"
 

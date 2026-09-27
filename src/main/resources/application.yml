@@ -6,9 +6,9 @@ spring:
     name: blog
 
   datasource:
-    url: jdbc:oracle:thin:@//192.168.2.122:1521/ORCLPDB1
+    url: jdbc:oracle:thin:@//192.168.3.21:1521/ORCLPDB1
     username: blog
-    password: 123456
+    password: tiger
     driver-class-name: oracle.jdbc.OracleDriver
 
     hikari:

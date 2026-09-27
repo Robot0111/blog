@@ -1,6 +1,6 @@
-package com.leolxthy.blog.Controller;
+package com.leolxthy.blog.controller;
 
-import com.leolxthy.blog.Entity.BlogArticle;
+import com.leolxthy.blog.entity.BlogArticle;
 import com.leolxthy.blog.repository.ArticleRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

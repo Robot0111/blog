@@ -1,4 +1,4 @@
-package com.leolxthy.blog.Controller;
+package com.leolxthy.blog.controller;
 
 import com.leolxthy.blog.repository.ArticleRepository;
 import org.springframework.stereotype.Controller;

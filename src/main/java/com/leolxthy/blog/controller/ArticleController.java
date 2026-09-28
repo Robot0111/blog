@@ -19,6 +19,9 @@ public class ArticleController {
 
     @PostMapping("/save")
     public ResponseEntity<?> saveArticle(@RequestBody BlogArticle article) {
+        if (article.getContentMd() == null || article.getContentMd().isBlank()) {
+            return ResponseEntity.badRequest().body("文章内容不能为空");
+        }
         try {
             long saved = articleRepository.saveArticle(
                      article.getId()

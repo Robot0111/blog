@@ -1,89 +1,70 @@
 <!DOCTYPE HTML>
 <html lang="zh" th:replace="~{layout/main :: layout(~{::markdown}, ~{::scripts},~{::css})}"
-      xmlns:th="http://www.thymeleaf.org">
+      xmlns:th="http://www.thymeleaf.org" xmlns:sec="https://www.thymeleaf.org/thymeleaf-extras-springsecurity6">
 <th:block th:fragment="css">
+    <link rel="stylesheet" th:href="@{/css/markdown.css}">
     <link id="change-codeTheme" rel="stylesheet" th:href="@{/webjars/highlightjs/11.11.1/styles/github.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/katex/0.6.0/dist/katex.min.css}">
 </th:block>
-<section th:fragment="markdown" class="h-100 d-flex flex-column">
-
-    <div class="row justify-content-center" id="markdownTool">
-
-        <!-- 1. 添加了 w-auto 使容器宽度自适应内容，mx-auto 实现居中 -->
-        <!-- 2. 添加了 shadow-sm, border, rounded-pill 让它看起来像个独立的浮动工具栏 -->
-        <div class="toolbar d-flex align-items-center justify-content-center p-1 border rounded-pill shadow-sm bg-body-secondary w-auto">
-            <button class="btn btn-sm bg-body-secondary border-0"
-                    id="save"
-                    data-bs-target="#myModal"
-                    title="保存">
-                <i class="bi bi-floppy"></i>
-            </button>
-
-
-            <div class="btn-group me-1">
-                <button class="btn btn-sm bg-body-secondary dropdown-toggle border-0" data-bs-toggle="dropdown" title="标题">
-                    <i class="bi bi-type"></i>
-                </button>
-                <ul class="dropdown-menu" style="min-width: 50px;">
-                    <li><a class="dropdown-item" data-action="h1">H1</a></li>
-                    <li><a class="dropdown-item" data-action="h2">H2</a></li>
-                    <li><a class="dropdown-item" data-action="h3">H3</a></li>
-                </ul>
-            </div>
-
-            <!-- 使用 btn-group 结合 btn-sm 让按钮更紧凑 -->
-            <div class="btn-group">
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="bold" title="加粗"><i class="bi bi-type-bold"></i></button>
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="italic" title="斜体"><i class="bi bi-type-italic"></i></button>
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="strike" title="删除线"><i class="bi bi-type-strikethrough"></i></button>
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="inline-code" title="行内代码"><i class="bi bi-code"></i></button>
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="code" title="代码块"><i class="bi bi-file-code"></i></button>
-            </div>
-
-            <!-- 竖向分割线 -->
-            <div class="vr mx-2 text-muted" style="height: 20px;"></div>
-
-            <div class="btn-group">
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="quote"><i class="bi bi-blockquote-left"></i></button>
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="ul"><i class="bi bi-list-ul"></i></button>
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="task"><i class="bi bi-check2-square"></i></button>
-            </div>
-
-            <div class="vr mx-2 text-muted" style="height: 20px;"></div>
-
-            <div class="btn-group">
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="link"><i class="bi bi-link-45deg"></i></button>
-                    <button class="btn btn-sm bg-body-secondary border-0 dropdown-toggle no-caret"
-                            data-bs-toggle="dropdown" aria-expanded="false" title="插入表情">
-                        <i class="bi bi-emoji-smile"></i>
-                    </button>
-                    <!-- 表情下拉面板 -->
-                    <ul class="dropdown-menu dropdown-menu-end p-2 emoji-grid" style="min-width: 150px;">
-                        <li><button class="dropdown-item p-1" data-action=":grinning:" data-value="">😀 </button></li>
-                        <li><button class="dropdown-item p-1" data-action=":smiley:" data-value="😂">😃</button></li>
-                        <li><button class="dropdown-item p-1" data-action=":laughing:" data-value="😍">😆</button></li>
-                        <li><button class="dropdown-item p-1" data-action=":grin:" data-value="😁">😁</button></li>
-<!--                        <li><button class="dropdown-item p-1" data-action="insert-emoji" data-value="👍">👍</button></li>-->
-<!--                        <li><button class="dropdown-item p-1" data-action="insert-emoji" data-value="🔥">🔥</button></li>-->
-<!--                        <li><button class="dropdown-item p-1" data-action="insert-emoji" data-value="✨">✨</button></li>-->
-<!--                        <li><button class="dropdown-item p-1" data-action="insert-emoji" data-value="🎉">🎉</button></li>-->
-<!--                        <li><button class="dropdown-item p-1" data-action="insert-emoji" data-value="🤔">🤔</button></li>-->
-<!--                        <li><button class="dropdown-item p-1" data-action="insert-emoji" data-value="👀">👀</button></li>-->
-<!--                        <li><button class="dropdown-item p-1" data-action="insert-emoji" data-value="🚀">🚀</button></li>-->
-<!--                        <li><button class="dropdown-item p-1" data-action="insert-emoji" data-value="💡">💡</button></li>-->
-                    </ul>
-
-
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="undo"><i class="bi bi-arrow-counterclockwise"></i></button>
-                <button class="btn btn-sm bg-body-secondary border-0" data-action="fullscreen"><i class="bi bi-arrows-fullscreen"></i></button>
+<section th:fragment="markdown" class="markdown-workspace d-flex flex-column">
+    <div class="toast-container position-fixed top-0 start-50 translate-middle-x p-3">
+        <div id="save-success-toast" class="toast align-items-center text-bg-success border-0" role="status" aria-live="polite" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body"><i class="bi bi-check-circle me-2" aria-hidden="true"></i>保存成功</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="关闭提示"></button>
             </div>
         </div>
     </div>
+
+    <span id="editor-user" hidden sec:authentication="name"></span>
+    <div id="draft-notice" class="alert alert-info py-2 mb-2" hidden>
+        <span id="draft-description"></span>
+        <button id="restore-draft" type="button" class="btn btn-sm btn-primary ms-2">恢复草稿</button>
+        <button id="discard-draft" type="button" class="btn btn-sm btn-outline-secondary ms-1">舍弃草稿</button>
+    </div>
+    <div class="row justify-content-center" id="markdownTool">
+
+<div class="toolbar d-flex align-items-center justify-content-center p-1 border rounded-3 bg-body-secondary w-auto" role="toolbar" aria-label="Markdown 工具栏">
+<button type="button" id="save" class="btn btn-sm btn-primary" title="保存（Ctrl/Cmd+S）" aria-label="保存"><i class="bi bi-floppy" aria-hidden="true"></i> 保存</button>
+<div class="toolbar-group" role="group" aria-label="文字格式"><span class="toolbar-group-label">格式</span>
+<div class="btn-group"><button type="button" class="btn btn-sm bg-body-secondary border-0 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="标题" aria-label="标题"><i class="bi bi-type" aria-hidden="true"></i></button><div class="dropdown-menu "><button type="button" class="dropdown-item" data-action="h1">H1 · 1 级标题</button><button type="button" class="dropdown-item" data-action="h2">H2 · 2 级标题</button><button type="button" class="dropdown-item" data-action="h3">H3 · 3 级标题</button><button type="button" class="dropdown-item" data-action="h4">H4 · 4 级标题</button><button type="button" class="dropdown-item" data-action="h5">H5 · 5 级标题</button><button type="button" class="dropdown-item" data-action="h6">H6 · 6 级标题</button></div></div>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="bold" title="加粗（Ctrl/Cmd+B）" aria-label="加粗（Ctrl/Cmd+B）"><i class="bi bi-type-bold" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="italic" title="斜体（Ctrl/Cmd+I）" aria-label="斜体（Ctrl/Cmd+I）"><i class="bi bi-type-italic" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="strike" title="删除线" aria-label="删除线"><i class="bi bi-type-strikethrough" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="inline-code" title="行内代码" aria-label="行内代码"><i class="bi bi-code" aria-hidden="true"></i></button>
+<div class="btn-group"><button type="button" class="btn btn-sm bg-body-secondary border-0 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="代码块语言" aria-label="代码块语言"><i class="bi bi-file-code" aria-hidden="true"></i></button><div class="dropdown-menu "><button type="button" class="dropdown-item" data-action="code" data-language="">纯文本</button><button type="button" class="dropdown-item" data-action="code" data-language="java">Java</button><button type="button" class="dropdown-item" data-action="code" data-language="sql">SQL</button><button type="button" class="dropdown-item" data-action="code" data-language="javascript">JavaScript</button><button type="button" class="dropdown-item" data-action="code" data-language="typescript">TypeScript</button><button type="button" class="dropdown-item" data-action="code" data-language="python">Python</button><button type="button" class="dropdown-item" data-action="code" data-language="bash">Shell</button><button type="button" class="dropdown-item" data-action="code" data-language="json">JSON</button><button type="button" class="dropdown-item" data-action="code" data-language="html">HTML</button><button type="button" class="dropdown-item" data-action="code" data-language="css">CSS</button><button type="button" class="dropdown-item" data-action="code" data-language="yaml">YAML</button></div></div>
+</div><div class="toolbar-group" role="group" aria-label="内容插入"><span class="toolbar-group-label">插入</span>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="quote" title="引用" aria-label="引用"><i class="bi bi-blockquote-left" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="ul" title="无序列表" aria-label="无序列表"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="ol" title="有序列表" aria-label="有序列表"><i class="bi bi-list-ol" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="task" title="任务列表" aria-label="任务列表"><i class="bi bi-check2-square" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="hr" title="分隔线" aria-label="分隔线"><i class="bi bi-hr" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="table" title="插入表格" aria-label="插入表格"><i class="bi bi-table" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="link" title="链接（Ctrl/Cmd+K）" aria-label="链接（Ctrl/Cmd+K）"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="image" title="插入图片链接" aria-label="插入图片链接"><i class="bi bi-image" aria-hidden="true"></i></button>
+<div class="btn-group"><button type="button" class="btn btn-sm bg-body-secondary border-0 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="插入表情" aria-label="插入表情"><i class="bi bi-emoji-smile" aria-hidden="true"></i></button><div class="dropdown-menu emoji-picker p-2"><div class="emoji-category">表情</div><div class="emoji-options"><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😀" title="开心" aria-label="开心">😀</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😃" title="欢笑" aria-label="欢笑">😃</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😄" title="喜悦" aria-label="喜悦">😄</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😁" title="咧嘴笑" aria-label="咧嘴笑">😁</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😂" title="笑哭" aria-label="笑哭">😂</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🤣" title="大笑" aria-label="大笑">🤣</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😊" title="微笑" aria-label="微笑">😊</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😍" title="喜爱" aria-label="喜爱">😍</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🥰" title="幸福" aria-label="幸福">🥰</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😎" title="酷" aria-label="酷">😎</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🤔" title="思考" aria-label="思考">🤔</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😅" title="汗颜" aria-label="汗颜">😅</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😢" title="难过" aria-label="难过">😢</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😭" title="大哭" aria-label="大哭">😭</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="😮" title="惊讶" aria-label="惊讶">😮</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🥳" title="庆祝" aria-label="庆祝">🥳</button></div><div class="emoji-category">手势</div><div class="emoji-options"><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="👍" title="赞" aria-label="赞">👍</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="👎" title="踩" aria-label="踩">👎</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="👏" title="鼓掌" aria-label="鼓掌">👏</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🙏" title="感谢" aria-label="感谢">🙏</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="💪" title="加油" aria-label="加油">💪</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="👋" title="招手" aria-label="招手">👋</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="👌" title="好的" aria-label="好的">👌</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="✌️" title="胜利" aria-label="胜利">✌️</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🤝" title="握手" aria-label="握手">🤝</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🙌" title="欢呼" aria-label="欢呼">🙌</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🤞" title="期待" aria-label="期待">🤞</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🫶" title="比心" aria-label="比心">🫶</button></div><div class="emoji-category">技术与标记</div><div class="emoji-options"><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="💻" title="电脑" aria-label="电脑">💻</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🐛" title="问题" aria-label="问题">🐛</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🔧" title="修复" aria-label="修复">🔧</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🚀" title="发布" aria-label="发布">🚀</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="💡" title="灵感" aria-label="灵感">💡</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="✅" title="完成" aria-label="完成">✅</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="❌" title="错误" aria-label="错误">❌</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="⚠️" title="注意" aria-label="注意">⚠️</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🔥" title="热门" aria-label="热门">🔥</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🎯" title="目标" aria-label="目标">🎯</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="📌" title="重点" aria-label="重点">📌</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="📝" title="笔记" aria-label="笔记">📝</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="📚" title="学习" aria-label="学习">📚</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🔍" title="搜索" aria-label="搜索">🔍</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🔒" title="安全" aria-label="安全">🔒</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="⚡" title="性能" aria-label="性能">⚡</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="🎉" title="庆祝" aria-label="庆祝">🎉</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="❤️" title="喜欢" aria-label="喜欢">❤️</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="☕" title="咖啡" aria-label="咖啡">☕</button><button type="button" class="btn btn-sm" data-action="emoji" data-emoji="⭐" title="收藏" aria-label="收藏">⭐</button></div></div></div>
+</div><div class="toolbar-group" role="group" aria-label="编辑历史与视图"><span class="toolbar-group-label">操作</span>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="undo" title="撤销（Ctrl/Cmd+Z）" aria-label="撤销（Ctrl/Cmd+Z）"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="redo" title="重做（Ctrl/Cmd+Shift+Z）" aria-label="重做（Ctrl/Cmd+Shift+Z）"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-sm bg-body-secondary border-0" data-action="fullscreen" title="全屏" aria-label="全屏"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
+</div>
+</div>
+    </div>
+    <div class="editor-controls d-flex align-items-center justify-content-between gap-2 flex-wrap mb-2">
+        <div class="btn-group btn-group-sm" role="group" aria-label="编辑器显示模式">
+            <button type="button" class="btn btn-outline-secondary" data-editor-mode="edit" aria-pressed="false">编辑</button>
+            <button type="button" class="btn btn-outline-secondary" data-editor-mode="split" aria-pressed="false">分栏</button>
+            <button type="button" class="btn btn-outline-secondary" data-editor-mode="preview" aria-pressed="false">预览</button>
+        </div>
+        <label class="small d-flex align-items-center gap-2"><input id="preview-sync" type="checkbox" class="form-check-input mt-0" checked>预览跟随光标</label>
+
+    </div>
+    <p id="editor-status" class="editor-status small mb-1" role="status" aria-live="polite"></p>
     <label hidden="hidden">
         <input id="articleId" value="0">
     </label>
-    <div class="row flex-grow-1">
-        <div class="col-md-6 d-flex flex-column">
+    <div class="row flex-grow-1 editor-panes">
+        <div class="col-md-6 d-flex flex-column" id="source-pane">
             <div class="form-floating ">
 
                 <textarea class="form-control  mb-1" id="editor" placeholder=" "></textarea>
@@ -91,9 +72,28 @@
             </div>
         </div>
 
-        <div class="col-md-6 d-flex flex-column">
-            <div id="preview"></div>
+        <div id="editor-divider" class="editor-divider" role="separator" tabindex="0" aria-label="调整编辑区宽度" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" aria-controls="source-pane preview-pane" title="拖动调整宽度，双击恢复；方向键微调"></div>
+        <div class="col-md-6 d-flex flex-column" id="preview-pane">
+            <div id="preview" class="markdown-body"></div>
         </div>
+    </div>
+    <div class="editor-statusbar small text-body-secondary">
+        <span id="editor-count">0 字符</span><span id="editor-position">第 1 行，第 1 列</span>
+        <span id="draft-state" role="status" aria-live="polite"></span>
+        <span id="document-state" class="ms-auto" role="status" aria-live="polite">正在加载…</span>
+    </div>
+    <div class="modal fade" id="imageModal" tabindex="-1" aria-labelledby="image-modal-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><form id="image-form" class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="image-modal-title">插入图片链接</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div>
+            <div class="modal-body">
+                <label for="image-url" class="form-label">图片地址</label>
+                <input id="image-url" type="url" class="form-control mb-3" placeholder="https://example.com/image.png" required>
+                <label for="image-alt" class="form-label">图片说明</label>
+                <input id="image-alt" type="text" class="form-control" placeholder="简要描述图片内容">
+                <p id="image-error" class="small text-danger mt-2" role="status"></p>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button><button type="submit" class="btn btn-primary">插入</button></div>
+        </form></div>
     </div>
     <div class="modal fade" id="saveModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -103,6 +103,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
+                    <p id="save-status" class="small text-danger" role="status"></p>
                     <div class="mb-4">
                         <label for="category" class="form-label fw-bold"><i class="bi bi-folder2-open me-1"></i> 选择分类</label>
                         <select class="form-select" id="category">
@@ -113,7 +114,7 @@
 
                     <div class="mb-2">
                         <label class="form-label fw-bold"><i class="bi bi-tags me-1"></i> 选择标签</label>
-                        <div class="d-flex flex-wrap gap-2">
+                        <div id="article-tags" class="d-flex flex-wrap gap-2">
 
                         </div>
                         <div class="form-text mt-2">点击可多选或取消</div>
@@ -128,6 +129,7 @@
     </div>
 </section>
 <th:block th:fragment="scripts">
+    <script th:src="@{/js/editor-workspace.js}"></script>
     <script th:src="@{/js/admin.js}"></script>
 </th:block>
 </html>

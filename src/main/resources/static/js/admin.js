@@ -1,426 +1,348 @@
-const editor = document.getElementById("editor")
-const preview = document.getElementById("preview")
+(() => {
+    const editor = document.getElementById('editor');
+    const preview = document.getElementById('preview');
+    const saveButton = document.getElementById('save');
+    const confirmButton = document.getElementById('confirm-save-btn');
+    const idInput = document.getElementById('articleId');
+    const category = document.getElementById('category');
+    const tagContainer = document.getElementById('article-tags');
+    const status = document.getElementById('editor-status');
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('saveModal'));
+    const successToast = bootstrap.Toast.getOrCreateInstance(document.getElementById('save-success-toast'), { delay: 3000 });
+    let renderer;
+    let timer;
+    let loading = true;
+    let saving = false;
+    let savedText = '';
+    let metadata = { categoryId: '', tagIds: [] };
+    let snapshots = [];
+    let position = -1;
+    const toolbar = document.querySelector('.toolbar');
+    const workspace = document.querySelector('.markdown-workspace');
+    const stateLabel = document.getElementById('document-state');
+    const syncToggle = document.getElementById('preview-sync');
+    const narrowScreen = matchMedia('(max-width: 767px)');
+    let mode = narrowScreen.matches ? 'edit' : 'split';
+    let modeChosen = false;
+    let sourceMap = [];
+    let typingGroup = null;
+    let mergeInput = false;
+    let composing = false;
+    let savedMetadata = { categoryId: '', tagIds: [] };
+    let saveFailed = false;
+    const workspaceTools = window.createEditorWorkspace({
+        editor, workspace,
+        readDocument: () => ({ text: editor.value, metadata, dirty: dirty() }),
+        restoreDocument: draft => {
+            remember();
+            editor.value = draft.text;
+            metadata = { categoryId: draft.metadata.categoryId || '', tagIds: [...draft.metadata.tagIds] };
+            remember(); render();
+        }
+    });
 
-document.addEventListener('DOMContentLoaded', async () => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const articleId = urlParams.get('id');
-
-    if (articleId) {
-        // 说明是编辑模式
-        const res = await fetch(`/api/articles/${articleId}`);
-        const article = await res.json();
-
-        // 1. 把内容塞进编辑器
-        editor.value = article.CONTENT_MD;
-
-        preview.innerHTML = article.CONTENT_HTML;
-
-        // 2. 记录 ID，以便后续提交时知道是更新
-        document.getElementById('articleId').value = article.ID;
-
-        // 3. 在你那个“保存弹窗”弹出时，记得勾选上对应的分类和标签
-        window.currentArticleData = article;
+    function metadataKey(value) {
+        return JSON.stringify([String(value.categoryId || ''), value.tagIds.map(String).sort()]);
     }
-});
-// 初始化弹窗实例 (Bootstrap 5)
-const saveModal =  bootstrap.Modal.getOrCreateInstance(document.getElementById('saveModal'));
-const saveTriggerBtn = document.getElementById("save"); // 你的 floppy 图标按钮
-const confirmSaveBtn = document.getElementById("confirm-save-btn"); // 弹窗内的确定按钮
+    function dirty() { return editor.value !== savedText || metadataKey(metadata) !== metadataKey(savedMetadata); }
+    function updateState() {
+        stateLabel.textContent = loading ? '正在加载…' : saving ? '正在保存…' : saveFailed ? '保存失败，请重试' : dirty() ? '有未保存修改' : Number(idInput.value) > 0 ? '已保存' : '尚未保存';
+        stateLabel.classList.toggle('text-warning', !loading && !saving && dirty());
+        workspaceTools.changed();
+    }
+    function setMode(next) {
+        mode = next;
+        workspace.dataset.mode = mode;
+        document.getElementById('source-pane').hidden = mode === 'preview';
+        document.getElementById('preview-pane').hidden = mode === 'edit';
+        syncToggle.disabled = mode !== 'split';
+        document.querySelectorAll('[data-editor-mode]').forEach(button => {
+            const active = button.dataset.editorMode === mode;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', String(active));
+        });
+        if (renderer) render();
+    }
+    document.querySelectorAll('[data-editor-mode]').forEach(button => button.addEventListener('click', () => {
+        modeChosen = true; setMode(button.dataset.editorMode);
+    }));
+    narrowScreen.addEventListener('change', () => { if (!modeChosen) setMode(narrowScreen.matches ? 'edit' : 'split'); });
+    setMode(mode);
 
-// 1. 点击 floppy 按钮只负责显示弹窗
-saveTriggerBtn.addEventListener('click', async () => {
-    // 1. 显示加载状态（可选：比如按钮变菊花）
-    saveTriggerBtn.disabled = true;
+    function message(text, error = false) {
+        status.textContent = text;
+        document.getElementById('save-status').textContent = error ? text : '';
+        status.classList.toggle('text-danger', error);
+    }
+    function render() {
+        clearTimeout(timer);
+        timer = null;
+        const scrollTop = preview.scrollTop;
+        const top = preview.getBoundingClientRect().top;
+        const anchor = [...preview.children].find(node => node.getBoundingClientRect().bottom > top);
+        const offset = anchor ? anchor.getBoundingClientRect().top - top : 0;
+        renderer.render(editor.value, preview);
+        preview.scrollTop = anchor?.isConnected ? preview.scrollTop + anchor.getBoundingClientRect().top - top - offset : scrollTop;
+        sourceMap = [...preview.querySelectorAll('[data-line]')].map(element => ({ element, start: Number(element.dataset.line), end: Number(element.dataset.lineEnd) }));
+        updateState();
+        if (document.activeElement === editor) syncCursor();
+    }
+    function snapshot() {
+        return { text: editor.value, start: editor.selectionStart, end: editor.selectionEnd };
+    }
+    function remember() {
+        typingGroup = null;
+        if (snapshots[position]?.text === editor.value) {
+            snapshots[position] = snapshot();
+            return;
+        }
+        snapshots = snapshots.slice(0, position + 1);
+        snapshots.push(snapshot());
+        if (snapshots.length > 100) snapshots.shift();
+        position = snapshots.length - 1;
+    }
+    function restore(step) {
+        typingGroup = null;
+        const next = position + step;
+        if (next < 0 || next >= snapshots.length) return;
+        position = next;
+        const state = snapshots[position];
+        editor.value = state.text;
+        editor.focus();
+        editor.setSelectionRange(state.start, state.end);
+        render();
+    }
+    function replace(start, end, text, selectionStart, selectionEnd = selectionStart) {
+        remember();
+        editor.setRangeText(text, start, end, 'end');
+        editor.focus();
+        editor.setSelectionRange(selectionStart, selectionEnd);
+        remember();
+        render();
+    }
+    function wrap(before, after) {
+        const start = editor.selectionStart, end = editor.selectionEnd;
+        replace(start, end, before + editor.value.slice(start, end) + after, start + before.length, end + before.length);
+    }
+    function insert(text) {
+        const start = editor.selectionStart;
+        replace(start, editor.selectionEnd, text, start + text.length);
+    }
+    function prefixLines(prefix, heading = false) {
+        const start = editor.value.lastIndexOf('\n', editor.selectionStart - 1) + 1;
+        const end = editor.selectionEnd;
+        const text = editor.value.slice(start, end).split('\n').map(line =>
+            prefix + (heading ? line.replace(/^ {0,3}#{1,6}[ \t]+/, '') : line)).join('\n');
+        replace(start, end, text, start + text.length);
+    }
+    function insertBlock(text, selectOffset = 0, selectLength = text.length) {
+        const start = editor.selectionStart, end = editor.selectionEnd;
+        const before = start > 0 ? '\n\n' : '';
+        replace(start, end, before + text + '\n\n', start + before.length + selectOffset, start + before.length + selectOffset + selectLength);
+    }
+    const imageElement = document.getElementById('imageModal');
+    const imageModal = bootstrap.Modal.getOrCreateInstance(imageElement);
+    let imageSelection;
+    imageElement.addEventListener('shown.bs.modal', () => document.getElementById('image-url').focus());
+    document.getElementById('image-form').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!imageSelection) return;
+        const error = document.getElementById('image-error');
+        let url;
+        try {
+            url = new URL(document.getElementById('image-url').value.trim());
+            if (!['https:', 'http:'].includes(url.protocol)) throw new Error();
+        } catch (_) { error.textContent = '请输入有效的 HTTP 或 HTTPS 图片地址。'; return; }
+        const alt = document.getElementById('image-alt').value.replace(/[\\[\]]/g, '\\$&');
+        const source = url.href.replace(/[()<>]/g, char => '%' + char.charCodeAt(0).toString(16));
+        editor.setSelectionRange(imageSelection.start, imageSelection.end);
+        const markdown = '![' + alt + '](' + source + ')';
+        insertBlock(markdown, markdown.length, 0);
+        imageModal.hide();
+        imageSelection = null;
+    });
+    function action(name, button) {
+        if (loading || !renderer) return;
+        const wrappers = { bold: ['**','**'], italic: ['*','*'], strike: ['~~','~~'], 'inline-code': ['`','`'], link: ['[','](https://)'] };
+        if (wrappers[name]) return wrap(...wrappers[name]);
+        if (/^h[1-6]$/.test(name)) return prefixLines('#'.repeat(Number(name[1])) + ' ', true);
+        if (name === 'quote') return prefixLines('> ');
+        if (name === 'ul') return prefixLines('- ');
+        if (name === 'ol') return prefixLines('1. ');
+        if (name === 'hr') return insertBlock('---', 3, 0);
+        if (name === 'table') return insertBlock('| 列名 1 | 列名 2 |\n| --- | --- |\n| 内容 | 内容 |', 2, 4);
+        if (name === 'code') {
+            const selection = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+            const runs = selection.match(/`+/g) || [];
+            const fence = '`'.repeat(Math.max(3, ...runs.map(run => run.length + 1)));
+            const prefix = fence + (button?.dataset.language || '') + '\n';
+            return insertBlock(prefix + selection + '\n' + fence, prefix.length, selection.length);
+        }
+        if (name === 'emoji') return insert(button.dataset.emoji);
+        if (name === 'image') {
+            imageSelection = { start: editor.selectionStart, end: editor.selectionEnd };
+            document.getElementById('image-form').reset();
+            document.getElementById('image-alt').value = editor.value.slice(imageSelection.start, imageSelection.end);
+            document.getElementById('image-error').textContent = '';
+            imageModal.show();
+            return;
+        }
+        if (name === 'task') return prefixLines('- [ ] ');
+        if (name === 'undo') return restore(-1);
+        if (name === 'redo') return restore(1);
+        if (name === 'fullscreen') {
+            const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+            request.catch(() => message('当前浏览器无法切换全屏', true));
+            return;
+        }
+        insert(name);
+    }
+    // Preserve the textarea selection, but execute on click for keyboard/touch access.
+    toolbar.addEventListener('mousedown', event => {
+        if (event.target.closest('[data-action]')) event.preventDefault();
+    });
+    toolbar.addEventListener('click', event => {
+        const button = event.target.closest('[data-action]');
+        if (button) { event.preventDefault(); action(button.dataset.action, button); }
+    });
+    editor.addEventListener('beforeinput', event => {
+        if (loading || composing) return;
+        const previous = snapshots[position];
+        mergeInput = typingGroup && Date.now() - typingGroup.time < 800 &&
+            event.inputType === typingGroup.type &&
+            ['insertText', 'deleteContentBackward', 'deleteContentForward'].includes(event.inputType) &&
+            previous?.start === editor.selectionStart && previous?.end === editor.selectionEnd;
+        if (!mergeInput) remember();
+    });
+    editor.addEventListener('input', event => {
+        clearTimeout(timer);
+        updateState();
+        if (composing || event.isComposing) return;
+        if (mergeInput && position > 0) snapshots[position] = snapshot();
+        else remember();
+        typingGroup = { time: Date.now(), type: event.inputType };
+        mergeInput = false;
+        timer = setTimeout(render, 180);
+    });
+    editor.addEventListener('compositionstart', () => { clearTimeout(timer); timer = null; remember(); composing = true; });
+    editor.addEventListener('compositionend', () => { composing = false; remember(); render(); });
+    editor.addEventListener('blur', () => { typingGroup = null; });
+    editor.addEventListener('keydown', event => {
+        if (event.isComposing || loading) return;
+        if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(event.key)) typingGroup = null;
+        if ((event.ctrlKey || event.metaKey) && ['z','y','s','b','i','k'].includes(event.key.toLowerCase())) {
+            event.preventDefault();
+            const format = { b: 'bold', i: 'italic', k: 'link' }[event.key.toLowerCase()];
+            if (format) action(format);
+            else if (event.key.toLowerCase() === 's') saveButton.click();
+            else restore(event.key.toLowerCase() === 'y' || event.shiftKey ? 1 : -1);
+        } else if (event.key === 'Tab') {
+            event.preventDefault(); insert('    ');
+        }
+    });
+    function syncCursor() {
+        if (!syncToggle.checked || mode !== 'split' || composing) return;
+        // A pending render has stale line numbers; synchronize only after flushing it.
+        if (timer) render();
+        const line = editor.value.slice(0, editor.selectionStart).split('\n').length - 1;
+        let match;
+        for (const item of sourceMap) {
+            if (item.start <= line && line < item.end && (!match || item.end - item.start <= match.end - match.start)) match = item;
+        }
+        if (!match) return;
+        const box = preview.getBoundingClientRect(), item = match.element.getBoundingClientRect();
+        if (item.height > preview.clientHeight) {
+            const ratio = (line - match.start) / Math.max(1, match.end - match.start - 1);
+            preview.scrollTop += item.top - box.top + ratio * item.height - preview.clientHeight / 2;
+        } else if (item.top < box.top || item.bottom > box.bottom) preview.scrollTop += item.top - box.top - 20;
+    }
+    editor.addEventListener('keyup', event => {
+        if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(event.key)) syncCursor();
+    });
+    editor.addEventListener('click', () => { typingGroup = null; syncCursor(); });
+    syncToggle.addEventListener('change', syncCursor);
 
-    try {
-        // 加载分类标签
-        await Promise.all([fetchCategoriesToSelect(), fetchTagsToCheckboxes()]);
-
-        // 如果是编辑模式，回显数据
-        const articleId = document.getElementById('articleId').value;
-        if (articleId && window.currentArticleData) {
-            document.getElementById('category').value = window.currentArticleData.CATEGORY_ID || '';
-
-            const savedTagIds = window.currentArticleData.tagIds; // 后端返回的标签ID列表
-            savedTagIds.forEach(tagId => {
-                const checkbox = document.getElementById(`tag-${tagId}`);
-                if (checkbox) checkbox.checked = true;
+    async function requestJson(url, options) {
+        const response = await fetch(url, options);
+        if (response.redirected || response.status === 401 || response.status === 403) {
+            throw new Error('登录已失效，请在新标签页重新登录后再保存；当前内容仍保留。');
+        }
+        if (!response.ok) throw new Error('请求失败（' + response.status + '），请稍后重试。');
+        if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('服务器未返回有效数据，请检查登录状态。');
+        return response.json();
+    }
+    function selectedMetadata() {
+        return { categoryId: category.value, tagIds: [...tagContainer.querySelectorAll('input:checked')].map(input => Number(input.value)) };
+    }
+    document.getElementById('saveModal').addEventListener('hide.bs.modal', () => { metadata = selectedMetadata(); updateState(); });
+    document.getElementById('saveModal').addEventListener('change', () => { metadata = selectedMetadata(); updateState(); });
+    saveButton.addEventListener('click', async () => {
+        if (loading || saving) return;
+        saveButton.disabled = true;
+        try {
+            render();
+            const [categories, tags] = await Promise.all([requestJson('/api/categories?page=1&size=100'), requestJson('/api/tags?page=1&size=100')]);
+            category.replaceChildren(new Option('请选择一个分类...', ''));
+            categories.list.forEach(item => category.add(new Option(item.NAME, item.ID)));
+            category.value = String(metadata.categoryId || '');
+            tagContainer.replaceChildren();
+            tags.list.forEach(item => {
+                const input = document.createElement('input');
+                input.type = 'checkbox'; input.className = 'btn-check tag-input'; input.id = 'tag-' + item.ID; input.value = item.ID;
+                input.checked = metadata.tagIds.map(String).includes(String(item.ID));
+                const label = document.createElement('label');
+                label.className = 'btn btn-outline-secondary btn-sm rounded-pill'; label.htmlFor = input.id; label.textContent = item.NAME;
+                tagContainer.append(input, label);
             });
-        }
-
-        // 正确获取实例并显示
-        saveModal.show();
-    } catch (e) {
-        console.error("弹窗初始化失败", e);
-    } finally {
-        saveTriggerBtn.disabled = false;
-    }
-});
-
-// 获取分类并渲染到 Select
-async function fetchCategoriesToSelect() {
-    const res = await fetch('/api/categories?page=1&size=100'); // 获取全部
-    const data = await res.json();
-    const select = document.getElementById('category');
-
-    // 保留第一个默认选项，清空后面的
-    select.innerHTML = '<option selected disabled value="">请选择一个分类...</option>';
-
-    data.list.forEach(item => {
-        const opt = document.createElement('option');
-        opt.value = item.ID;
-        opt.textContent = item.NAME;
-        select.appendChild(opt);
+            message(''); modal.show();
+        } catch (error) { message(error.message, true); }
+        finally { saveButton.disabled = false; }
     });
-}
-
-// 获取标签并渲染为胶囊按钮
-async function fetchTagsToCheckboxes() {
-    const res = await fetch('/api/tags?page=1&size=100');
-    const data = await res.json();
-    const container = document.querySelector('.d-flex.flex-wrap.gap-2');
-    container.innerHTML = ''; // 清空原有的静态 HTML
-
-    data.list.forEach(item => {
-        const html = `
-            <input type="checkbox" class="btn-check tag-input" id="tag-${item.ID}" autocomplete="off" value="${item.ID}">
-            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="tag-${item.ID}">${item.NAME}</label>
-        `;
-        container.insertAdjacentHTML('beforeend', html);
+    confirmButton.addEventListener('click', async () => {
+        if (saving || loading) return;
+        if (!category.value) return message('请选择一个分类', true);
+        if (!editor.value.trim()) return message('请先填写文章内容', true);
+        saveFailed = false;
+        saving = true; updateState(); confirmButton.disabled = saveButton.disabled = true;
+        try {
+            render(); // Flush pending preview before collecting the save payload.
+            const contentMd = editor.value;
+            const selected = selectedMetadata();
+            const id = await requestJson('/api/articles/save', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: Number(idInput.value) || 0, contentMd, contentHtml: preview.innerHTML, categoryId: Number(selected.categoryId), tagIds: selected.tagIds })
+            });
+            if (!Number.isSafeInteger(id) || id <= 0) throw new Error('服务器未返回有效文章 ID，请核对保存结果。');
+            idInput.value = id;
+            const url = new URL(location.href); url.searchParams.set('id', id); history.replaceState(null, '', url);
+            savedText = contentMd; savedMetadata = selected;
+            metadata = selectedMetadata();
+            modal.hide();
+            message('');
+            workspaceTools.saved(id);
+            successToast.show();
+        } catch (error) { saveFailed = true; message(error.message, true); }
+        finally { saving = false; confirmButton.disabled = saveButton.disabled = false; updateState(); }
     });
-}
-
-// 2. 真正的保存逻辑放在弹窗的“确定”按钮上
-confirmSaveBtn.addEventListener('click', () => {
-    const categoryId = document.getElementById('category').value;
-
-    // 获取所有选中的标签 ID 列表
-    const selectedTags = Array.from(document.querySelectorAll('.tag-input:checked'))
-        .map(cb => parseInt(cb.value));
-
-    if (!categoryId) {
-        alert("请选择一个分类");
-        return;
-    }
-    // 动态获取弹窗内的数据
-    const payload = {
-        id:document.getElementById("articleId").value,
-        contentMd: document.getElementById('editor').value,
-        contentHtml: document.getElementById('preview').innerHTML,
-        categoryId: parseInt(categoryId), // 获取选中的 ID
-        tagIds: selectedTags // 获取选中的标签数组
-    };
-
-    // 执行保存请求
-    fetch('/api/articles/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-    })
-        .then(res => {
-            if (res.ok) {
-                alert("保存成功");
-                saveModal.hide(); // 保存成功后关闭弹窗
-            } else {
-                return res.text().then(text => { throw new Error(text) });
+    window.addEventListener('beforeunload', event => {
+        if (dirty()) { event.preventDefault(); event.returnValue = ''; }
+    });
+    async function initialize() {
+        editor.disabled = saveButton.disabled = true;
+        try {
+            renderer = window.createBlogMarkdown();
+            const id = new URLSearchParams(location.search).get('id');
+            if (id) {
+                message('正在加载文章…');
+                const article = await requestJson('/api/articles/' + encodeURIComponent(id));
+                if (typeof article.CONTENT_MD !== 'string') throw new Error('文章正文格式异常，无法编辑。');
+                editor.value = article.CONTENT_MD; idInput.value = article.ID;
+                metadata = { categoryId: article.CATEGORY_ID, tagIds: article.tagIds || [] };
             }
-        })
-        .catch(err => {
-            console.error("提交失败:", err);
-            alert("提交失败，请检查控制台");
-        });
-});
-
-const md = window.markdownit({
-    html: true,
-    linkify: true,
-    typographer: true,
-    highlight: function (str, lang) {
-        if (lang && hljs.getLanguage(lang)) {
-            try {
-                return '<pre><code class="hljs">' +
-                    hljs.highlight(str, { language: lang, ignoreIllegals: true }).value +
-                    '</code></pre>';
-            } catch (__) {}
-        }
-        return '<pre><code class="hljs">' + md.utils.escapeHtml(str) + '</code></pre>';
+            render(); savedText = editor.value; savedMetadata = { ...metadata, tagIds: [...metadata.tagIds] }; remember(); loading = false; updateState();
+            editor.disabled = saveButton.disabled = false; message('');
+            workspaceTools.offerDraft();
+        } catch (error) { message(error.message, true); }
     }
-}).use(window.markdownitEmoji)
-    .use(window.markdownitSub)
-    .use(window.markdownitSup)
-    .use(window.markdownitFootnote)
-    .use(window.markdownitDeflist)
-    .use(window.markdownitAbbr)
-    .use(window.markdownitIns)
-    .use(window.markdownitMark)
-const lineMap = new Map();
-
-function buildMap() {
-    lineMap.clear();
-    document.querySelectorAll("[data-line]").forEach(el => {
-        lineMap.set(parseInt(el.dataset.line), el);
-    });
-}
-md.core.ruler.push("line_numbers", function (state) {
-    state.tokens.forEach(token => {
-        if (token.map && token.type.endsWith("_open")) {
-            token.attrSet("data-line", token.map[0]);
-        }
-    });
-});
-
-function getCursorLine(textarea) {
-    const value = textarea.value;
-    const cursorPos = textarea.selectionStart;
-
-    // 截取光标前的内容
-    const textBefore = value.substring(0, cursorPos);
-
-    // 统计换行数量
-    return textBefore.split('\n').length - 1;
-}
-editor.addEventListener("keyup", syncCursor);
-editor.addEventListener("click", syncCursor);
-let cursorPos = 0
-function syncCursor() {
-    const line = getCursorLine(editor);
-    const target = lineMap.get(line);
-    if (!target) return;
-
-    scrollIntoViewIfNeeded(preview, target);
-
-    editor.addEventListener("keyup", () => {
-        cursorPos = editor.selectionStart
-    })
-
-}
-
-function scrollIntoViewIfNeeded(container, element) {
-    const cTop = container.scrollTop;
-    const cBottom = cTop + container.clientHeight;
-
-    const eTop = element.offsetTop;
-    const eBottom = eTop + element.offsetHeight;
-
-    // ✅ 已经完全可见 → 不动
-    if (eTop >= cTop && eBottom <= cBottom) {
-        return;
-    }
-
-    // ⬆️ 在上面 → 滚到顶部
-    if (eTop < cTop) {
-        container.scrollTo({
-            top: eTop - 20, // 留点间距
-            behavior: "smooth"
-        });
-    }
-
-    // ⬇️ 在下面 → 滚到下面
-    else if (eBottom > cBottom) {
-        container.scrollTo({
-            top: eBottom - container.clientHeight + 20,
-            behavior: "smooth"
-        });
-    }
-}
-// 渲染
-function render() {
-    let text = editor.value
-
-    // 自动修正标题格式
-    text = text.replace(/^\s+(#+)/gm, (m, hashes) => {
-        return hashes // 去掉所有前导空格
-    })
-
-    preview.innerHTML = md.render(text)
-    // 数学公式
-    renderMathInElement(preview, {
-        delimiters: [
-            { left: "$$", right: "$$", display: true },
-            { left: "$", right: "$", display: false }
-        ],
-        throwOnError: false
-    });
-    buildMap();
-}
-
-editor.addEventListener("keydown", function (e) {
-    if (e.key === "Tab") {
-        e.preventDefault()
-        const start = editor.selectionStart
-        const end = editor.selectionEnd
-        editor.value =
-            editor.value.substring(0, start) +
-            "    " +
-            editor.value.substring(end)
-        editor.selectionStart = editor.selectionEnd = start + 4
-        render()
-    }
-})
-
-let timer
-editor.addEventListener("input", () => {
-    clearTimeout(timer)
-    timer = setTimeout(render, 500)
-    saveHistory();
-})
-
-function wrap(start, end) {
-
-    const s = editor.selectionStart
-    const e = editor.selectionEnd
-    const val = editor.value
-
-    editor.value =
-        val.substring(0, s) +
-        start +
-        val.substring(s, e) +
-        end +
-        val.substring(e)
-
-    // ⭐ 恢复光标
-    editor.selectionStart = s + start.length
-    editor.selectionEnd = e + start.length
-
-    editor.focus()
-    render()
-}
-function heading(level) {
-    const prefix = "#".repeat(level) + " "
-    insert(prefix)
-}
-function insert(text) {
-    const start = cursorPos
-    const end = editor.selectionEnd
-    const val = editor.value
-
-    editor.value =
-        val.substring(0, start) +
-        text +
-        val.substring(end)
-
-    // ⭐ 光标移动到插入内容后面
-    const newPos = start + text.length
-    editor.setSelectionRange(newPos, newPos)
-
-    editor.focus()
-
-    render()
-}
-
-document.querySelector(".toolbar").addEventListener("mousedown", function (e) {
-    const btn = e.target.closest("[data-action]")
-    if (!btn) return
-
-    e.preventDefault() // ⭐ 防止光标丢失
-
-    const action = btn.dataset.action
-
-    handleAction(action)
-})
-function handleAction(action) {
-    switch (action) {
-
-        case "bold":
-            wrap("**", "**")
-            break
-
-        case "italic":
-            wrap("*", "*")
-            break
-
-        case "strike":
-            wrap("~~", "~~")
-            break
-
-        case "inline-code":
-            wrap("`", "`")
-            break
-
-        case "code":
-            insert("```\n\n```")
-            break
-
-        case "quote":
-            insert("> ")
-            break
-
-        case "ul":
-            insert("- ")
-            break
-
-        case "ol":
-            insert("1. ")
-            break
-
-        case "task":
-            insert("- [ ] ")
-            break
-
-        case "hr":
-            insert("\n---\n")
-            break
-
-        case "link":
-            insert("[文字](https://)")
-            break
-
-        case "emoji":
-            insert(":smile:")
-            break
-
-        case "undo":
-            undo()
-            break
-
-        case "redo":
-            redo()
-            break
-
-        case "fullscreen":
-            fullscreen()
-            break
-
-        // 标题
-        case "h1":
-        case "h2":
-        case "h3":
-        case "h4":
-            heading(parseInt(action[1]))
-            break
-        default:
-            insert(action)
-    }
-}
-
-let history = []
-let index = -1
-
-function saveHistory() {
-    history = history.slice(0, index + 1)
-    history.push(editor.value)
-    index++
-}
-
-function undo() {
-    if (index > 0) {
-        index--
-        editor.value = history[index]
-        render()
-    }
-}
-function redo() {
-    if (index < history.length - 1) {
-        index++
-        editor.value = history[index]
-        render()
-    }
-}
-function fullscreen() {
-    if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {})
-    } else {
-        document.exitFullscreen().catch(() => {})
-    }
-}
-
+    initialize();
+})();

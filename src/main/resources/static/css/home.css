@@ -39,28 +39,6 @@ body {
 }
 
 
-#preview img {
-    max-width: 25%;
-    height: auto;
-    border-radius: 6px;
-    margin: 12px 0;
-}
-#preview pre {
-    color: rgb(194, 189, 183);
-    display: block;
-    margin: 0 0 10px;
-    font-size: 13px;
-    line-height: 1.42857143;
-    word-break: break-all;
-    word-wrap: break-word;
-    border-radius: 4px;
-}
-#preview blockquote {
-    border-left: 5px solid #757171;
-    padding-left: 12px;
-    color: #ffffff;
-}
-
 /* 编辑器 */
 #editor {
     font-family: monospace;
@@ -119,29 +97,44 @@ body {
     display: none !important;
 }
 
-/* 1. 默认情况下保持隐藏，只有当 Bootstrap 添加 .show 类时才变为 grid */
-.dropdown-menu.emoji-grid.show {
-    display: grid !important; /* 只有显示时才开启网格 */
-    grid-template-columns: repeat(4, 35px); /* 固定列宽让面板更整齐 */
-    gap: 2px;
-    padding: 8px;
-    justify-content: center;
+/* Categorized emoji picker: 48 Unicode symbols, usable on narrow screens. */
+.emoji-picker { width: 288px; max-width: calc(100vw - 24px); max-height: 50vh; overflow-y: auto; }
+.emoji-category { color: var(--bs-secondary-color); font-size: 12px; padding: 6px 4px; }
+.emoji-options { display: grid; grid-template-columns: repeat(8, 1fr); }
+#markdownTool .emoji-options .btn { padding: 4px 0; font-size: 20px; }
+
+
+/* The editor owns the remaining viewport height; both panes scroll independently. */
+.markdown-workspace { flex: 1; min-height: 0; width: 100%; padding-bottom: 8px; }
+#markdownTool { flex-shrink: 0; padding: 8px 0; }
+#markdownTool .toolbar { flex-wrap: wrap; }
+.editor-status { flex-shrink: 0; min-height: 1.5em; }
+#editor { resize: none; min-height: 0; line-height: 1.7; }
+#preview { min-height: 0; overflow-wrap: anywhere; }
+
+.editor-controls { flex-shrink: 0; }
+.editor-panes > [hidden] { display: none !important; }
+.markdown-workspace[data-mode="edit"] #source-pane,
+.markdown-workspace[data-mode="preview"] #preview-pane { width: 100%; }
+.main-wrapper { height: calc(100dvh - var(--nav-height)); }
+@media (max-width: 767px) {
+    .markdown-workspace[data-mode="split"] .editor-panes { overflow-y: auto; display: block; }
+    .markdown-workspace[data-mode="split"] .col-md-6 { height: 45dvh; min-height: 220px; margin-bottom: 12px; }
 }
 
-/* 2. 移除按钮的小箭头（可选，保持工具栏紧凑） */
-.no-caret::after {
-    display: none !important;
+.toolbar-group { display: flex; align-items: center; flex-wrap: wrap; border-left: 1px solid var(--bs-border-color); margin-left: 6px; padding-left: 6px; }
+.toolbar-group-label { font: 12px/1.5 system-ui, sans-serif; color: var(--bs-secondary-color); margin-right: 4px; }
+.editor-statusbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 6px 2px 0; flex-shrink: 0; font-family: system-ui, sans-serif; }
+#draft-notice { flex-shrink: 0; font: 14px/1.7 system-ui, sans-serif; }
+.editor-divider { display: none; }
+@media (min-width: 768px) {
+    .markdown-workspace[data-mode="split"] .editor-panes { display: grid; grid-template-columns: minmax(0, var(--editor-width, 50fr)) 12px minmax(0, var(--preview-width, 50fr)); margin: 0; }
+    .markdown-workspace[data-mode="split"] .editor-panes > .col-md-6 { width: auto; padding: 0; min-width: 0; }
+    .markdown-workspace[data-mode="split"] .editor-divider { display: block; width: 12px; padding: 0; cursor: col-resize; touch-action: none; background: linear-gradient(var(--bs-border-color), var(--bs-border-color)) center / 2px 100% no-repeat; }
+    .editor-divider:hover, .editor-divider:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -4px; }
 }
-
-/* 3. 让表情按钮更像方块 */
-.emoji-grid .dropdown-item {
-    text-align: center;
-    padding: 5px 0;
-    border-radius: 4px;
-    background: transparent;
+@media (max-width: 767px) {
+    .toolbar-group-label { display: none; }
+    .toolbar-group { margin-left: 3px; padding-left: 3px; }
+    .editor-statusbar { gap: 4px 10px; font-size: 12px; }
 }
-
-.emoji-grid .dropdown-item:hover {
-    background-color: var(--bs-tertiary-bg);
-}
-

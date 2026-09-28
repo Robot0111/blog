@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<th:block th:fragment="theme">
+  <script>
+    (() => {
+      let theme;
+      try { theme = localStorage.getItem('theme'); } catch (_) {}
+      if (theme !== 'dark' && theme !== 'light') {
+        theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.bsTheme = theme;
+      document.documentElement.style.colorScheme = theme;
+    })();
+  </script>
+  <style>html { background: #f5f7f9; } html[data-bs-theme="dark"] { background: #202124; }</style>
+</th:block>
+</html>

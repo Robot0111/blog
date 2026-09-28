@@ -76,9 +76,28 @@ public class ArticleRepository {
 
     // 正则提取标题
     private String extractTitle(String md) {
-        Pattern p = Pattern.compile("^###\\s+(.*)$", Pattern.MULTILINE);
-        Matcher m = p.matcher(md);
-        return m.find() ? m.group(1).trim() : "未命名文章_" + LocalDate.now();
+        // Ignore fenced code and accept ATX headings at every level.
+        Pattern heading = Pattern.compile("^ {0,3}#{1,6}[ \t]+(.+?)\\s*$");
+        Pattern fence = Pattern.compile("^ {0,3}(`{3,}|~{3,})(.*)$");
+        char fenceChar = 0;
+        int fenceLength = 0;
+        for (String line : md.split("\\R")) {
+            Matcher boundary = fence.matcher(line);
+            if (boundary.matches()) {
+                String marker = boundary.group(1);
+                if (fenceChar == 0) {
+                    fenceChar = marker.charAt(0);
+                    fenceLength = marker.length();
+                } else if (marker.charAt(0) == fenceChar && marker.length() >= fenceLength && boundary.group(2).isBlank()) {
+                    fenceChar = 0;
+                }
+                continue;
+            }
+            if (fenceChar != 0) continue;
+            Matcher match = heading.matcher(line);
+            if (match.matches()) return match.group(1).replaceFirst("[ \t]+#+[ \t]*$", "").trim();
+        }
+        return "未命名文章_" + LocalDate.now();
     }
 
     // 提取第一段作为摘要

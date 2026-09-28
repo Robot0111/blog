@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="https://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      th:fragment="layout(content, scripts, css)">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${article != null ? article.TITLE + ' · Keep Blog' : 'Keep Blog · 记录与分享'}">Keep Blog</title>
+  <th:block th:replace="~{layout/theme :: theme}"></th:block>
+  <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.css}">
+  <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.13.1/font/bootstrap-icons.css}">
+  <link rel="stylesheet" th:href="@{/css/blog.css}">
+  <th:block th:replace="${css}"></th:block>
+</head>
+<body th:classappend="${article != null ? 'article-page' : ''}">
+  <div class="blog-shell">
+    <aside class="blog-sidebar">
+      <section th:if="${article == null}" class="author-card" id="about" aria-label="关于作者">
+        <a class="author-avatar" th:href="@{/}" aria-label="Keep Blog 首页"><i class="bi bi-feather" aria-hidden="true"></i></a>
+        <h2><a th:href="@{/}">Keep Blog</a></h2>
+        <p>记录学习与生活中的点滴，<br>保持好奇，持续书写。</p>
+      </section>
+      <nav th:if="${article == null}" class="site-nav" aria-label="主导航">
+        <a th:href="@{/}" th:classappend="${article == null ? 'is-active' : ''}"><i class="bi bi-house-door" aria-hidden="true"></i>首页</a>
+        <a href="#about"><i class="bi bi-person" aria-hidden="true"></i>关于</a>
+        <a sec:authorize="isAnonymous()" th:href="@{/login}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>登录</a>
+        <a sec:authorize="isAuthenticated()" th:href="@{/admin/articles}"><i class="bi bi-journals" aria-hidden="true"></i>文章管理</a>
+        <a sec:authorize="isAuthenticated()" th:href="@{/admin/categories}"><i class="bi bi-folder2" aria-hidden="true"></i>分类管理</a>
+        <a sec:authorize="isAuthenticated()" th:href="@{/admin/tags}"><i class="bi bi-tags" aria-hidden="true"></i>标签管理</a>
+        <a sec:authorize="isAuthenticated()" th:href="@{/admin}"><i class="bi bi-pencil-square" aria-hidden="true"></i>写文章</a>
+      </nav>
+      <a th:if="${article != null}" class="article-brand" th:href="@{/}" aria-label="Keep Blog 首页">
+        <i class="bi bi-journal-text" aria-hidden="true"></i><span>Keep Blog</span>
+      </a>
+      <section th:if="${article != null}" id="article-toc" class="article-toc" aria-label="文章目录">
+        <nav aria-label="文章目录"><ol id="article-toc-list"></ol></nav>
+        <p id="article-toc-empty" class="toc-empty">正在生成目录…</p>
+      </section>
+      <footer th:if="${article == null}" class="sidebar-footer"><div><i class="bi bi-code-slash" aria-hidden="true"></i><i class="bi bi-cup-hot" aria-hidden="true"></i><i class="bi bi-journal-code" aria-hidden="true"></i></div><p>© 2026 · Keep Blog By Lu</p></footer>
+    </aside>
+    <div class="blog-column">
+      <main id="main-content" class="blog-main"><th:block th:replace="${content}"></th:block></main>
+    </div>
+  </div>
+  <div class="reading-tools">
+    <button id="themeToggle" type="button" aria-label="切换主题" title="切换主题"><i class="bi bi-moon" id="themeIcon" aria-hidden="true"></i></button>
+    <button id="backToTop" type="button" aria-label="返回顶部" title="返回顶部"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+  </div>
+  <script th:src="@{/js/home.js}"></script>
+  <th:block th:replace="${scripts}"></th:block>
+</body>
+</html>

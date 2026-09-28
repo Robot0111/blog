@@ -9,7 +9,8 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/categories")
-public class CategoryController {
+public class
+CategoryController {
 
     private final CategoryRepository categoryRepository;
 

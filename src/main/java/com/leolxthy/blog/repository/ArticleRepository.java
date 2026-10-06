@@ -63,7 +63,6 @@ public class ArticleRepository {
             jdbcTemplate.update("DELETE FROM blog_article_tag WHERE article_id = ?", id);
         }
 
-
         // --- 统一关联标签 ---
         if (tagIds != null && !tagIds.isEmpty()) {
             String tagSql = "INSERT INTO blog_article_tag (article_id, tag_id) VALUES (?, ?)";
@@ -147,7 +146,7 @@ public class ArticleRepository {
 
         if (list.isEmpty()) return null;
 
-        Map<String, Object> article = list.get(0);
+        Map<String, Object> article = list.getFirst();
 
         // 2. 查询该文章关联的所有标签 ID
         String tagSql = "SELECT tag_id FROM blog_article_tag WHERE article_id = ?";

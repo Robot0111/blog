@@ -23,7 +23,7 @@
       <nav th:if="${article == null}" class="site-nav" aria-label="主导航">
         <a th:href="@{/}" th:classappend="${article == null ? 'is-active' : ''}"><i class="bi bi-house-door" aria-hidden="true"></i>首页</a>
         <a href="#about"><i class="bi bi-person" aria-hidden="true"></i>关于</a>
-        <a sec:authorize="isAnonymous()" th:href="@{/login}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>登录</a>
+<!--        <a sec:authorize="isAnonymous()" th:href="@{/login}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>登录</a>-->
         <a sec:authorize="isAuthenticated()" th:href="@{/admin/articles}"><i class="bi bi-journals" aria-hidden="true"></i>文章管理</a>
         <a sec:authorize="isAuthenticated()" th:href="@{/admin/categories}"><i class="bi bi-folder2" aria-hidden="true"></i>分类管理</a>
         <a sec:authorize="isAuthenticated()" th:href="@{/admin/tags}"><i class="bi bi-tags" aria-hidden="true"></i>标签管理</a>

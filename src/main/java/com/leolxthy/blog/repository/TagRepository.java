@@ -10,7 +10,6 @@ import java.util.Map;
 @Repository
 public class TagRepository {
 
-
     private final JdbcTemplate jdbcTemplate;
 
     public TagRepository(JdbcTemplate jdbcTemplate) {

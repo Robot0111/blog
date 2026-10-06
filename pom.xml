@@ -28,7 +28,7 @@
 		<url />
 	</scm>
 	<properties>
-		<java.version>27</java.version>
+		<java.version>21</java.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -145,14 +145,6 @@
 			<groupId>com.oracle.database.jdbc</groupId>
 			<artifactId>ojdbc10</artifactId>
 			<version>19.30.0.0</version>
-		</dependency>
-
-		<!--
-		https://mvnrepository.com/artifact/com.oracle.database.jdbc/ojdbc11-production -->
-		<dependency>
-			<groupId>org.projectlombok</groupId>
-			<artifactId>lombok</artifactId>
-			<scope>provided</scope>
 		</dependency>
 
 		<dependency>

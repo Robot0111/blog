@@ -19,16 +19,16 @@ public class ArticleController {
 
     @PostMapping("/save")
     public ResponseEntity<?> saveArticle(@RequestBody BlogArticle article) {
-        if (article.getContentMd() == null || article.getContentMd().isBlank()) {
+        if (article.contentMd() == null || article.contentMd().isBlank()) {
             return ResponseEntity.badRequest().body("文章内容不能为空");
         }
         try {
             long saved = articleRepository.saveArticle(
-                     article.getId()
-                    ,article.getContentMd()
-                    ,article.getContentHtml()
-                    ,article.getCategoryId()
-                    ,article.getTagIds()
+                     article.id()
+                    ,article.contentMd()
+                    ,article.contentHtml()
+                    ,article.categoryId()
+                    ,article.tagIds()
             );
             return ResponseEntity.ok(saved);
         } catch (Exception e) {

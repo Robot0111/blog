@@ -29,7 +29,7 @@
                     th:text="${col.label}"
                     th:style="|width: ${col.width};|">
                 </th>
-                <th style="width: 120px;" class="text-center">操作</th>
+                <th style="width: 150px;" class="text-center">操作</th>
             </tr>
             </thead>
             <tbody id="dataTableBody" class="small"></tbody>
@@ -124,7 +124,7 @@
                     <td>${item.STATUS === 1 ? '<span class="badge text-bg-success">已发布</span>' : '<span class="badge text-bg-secondary">已下线</span>'}</td>
                     <td class="text-truncate small">${item.CREATE_TIME}</td>
 
-                    <td class="text-center">
+                    <td class="text-center text-nowrap">
                         <a href="/admin?id=${item.ID}" class="me-2 text-decoration-none">编辑</a>
                         <a href="javascript:void(0)" class="me-2 text-decoration-none" onclick="changeStatus(${item.ID}, ${item.STATUS === 1 ? 0 : 1})">${item.STATUS === 1 ? '下线' : '上线'}</a>
                         <a href="javascript:void(0)" class="text-danger text-decoration-none" onclick="deleteCategory(${item.ID})">删除</a>

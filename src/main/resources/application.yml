@@ -47,9 +47,8 @@ spring:
     cache: false
 
 blog:
-  # 上传文件的保存目录。Docker 启动时要加 -v /fourT/blog:/fourT/blog 映射到宿主机，否则重建容器会丢失
-  # 本机开发没有这个目录时，可加启动参数 --blog.upload-dir=upload
-  upload-dir: /fourT/blog
+  # 上传文件的保存目录，相对于程序的工作目录：Docker 中即 /app/upload，需要映射到宿主机，否则重建容器会丢失
+  upload-dir: upload
 
 logging:
   level:

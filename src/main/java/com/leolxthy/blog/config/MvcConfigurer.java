@@ -11,7 +11,6 @@ public class MvcConfigurer implements WebMvcConfigurer {
     public void addViewControllers(ViewControllerRegistry registry) {
         registry.addViewController("/").setViewName("/index/home");
         registry.addViewController("/login").setViewName("login");
-        registry.addViewController("/admin").setViewName("admin");
         registry.addViewController("/layout/category").setViewName("/layout/category");
     }
 }

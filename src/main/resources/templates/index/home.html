@@ -9,7 +9,7 @@
         <span><i class="bi bi-folder2" aria-hidden="true"></i> <span th:text="${article.CATEGORY_NAME ?: '未分类'}"></span></span>
       </div>
     </header>
-    <p class="post-excerpt" th:text="${article.SUMMARY}"></p>
+    <p class="post-excerpt" th:if="${article.SUMMARY != article.TITLE}" th:text="${article.SUMMARY}"></p>
   </article>
   <div class="empty-state" th:if="${#lists.isEmpty(articles)}"><i class="bi bi-journal-text" aria-hidden="true"></i><p>暂无文章，精彩即将开始。</p></div>
   <nav class="blog-pagination" aria-label="文章分页" th:if="${totalPages > 1}">

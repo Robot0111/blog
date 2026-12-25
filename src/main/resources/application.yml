@@ -16,6 +16,12 @@ spring:
       minimum-idle: 5
       idle-timeout: 600000
 
+  servlet:
+    multipart:
+      # 单个文件的大小上限
+      max-file-size: 50MB
+      max-request-size: 51MB
+
   jdbc:
     template:
       fetch-size: -1
@@ -39,6 +45,11 @@ spring:
     encoding: UTF-8
     mode: HTML
     cache: false
+
+blog:
+  # 上传文件的保存目录。Docker 启动时要加 -v /fourT/blog:/fourT/blog 映射到宿主机，否则重建容器会丢失
+  # 本机开发没有这个目录时，可加启动参数 --blog.upload-dir=upload
+  upload-dir: /fourT/blog
 
 logging:
   level:

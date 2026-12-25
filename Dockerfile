@@ -15,7 +15,7 @@ COPY src src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -e clean package -DskipTests
 
 # Prepare directories here so the target image needs no emulated RUN commands.
-RUN mkdir -p /runtime/app/config /runtime/app/logs /runtime/app/upload /runtime/app/backup
+RUN mkdir -p /runtime/app/config /runtime/app/logs /runtime/app/backup /runtime/fourT/blog
 
 # ===========================
 # Stage 2 - Runtime
@@ -30,8 +30,8 @@ WORKDIR /app
 
 COPY --from=builder /build/target/*.jar app.jar
 
-# 创建需要映射的目录
-COPY --from=builder /runtime/app/ /app/
+# 创建需要映射的目录；/fourT/blog 存放上传的图片和附件，启动时加 -v /fourT/blog:/fourT/blog
+COPY --from=builder /runtime/ /
 
 EXPOSE 8080
 ENTRYPOINT ["java","-XX:+UseContainerSupport","-XX:MaxRAMPercentage=75","-Dfile.encoding=UTF-8","-Dspring.config.additional-location=file:/app/config/","-jar","/app/app.jar"]

@@ -36,6 +36,8 @@ public class PinyinUtils {
         }
 
         // 2. 去掉末尾多余的横杠，并加上时间戳后缀确保唯一性（防止 SubUrl 重复导致 Oracle 报错）
+        // sub_url 列为 VARCHAR2(200 BYTE)，长标题的拼音会超出，需要截断
+        if (sb.length() > 190) sb.setLength(190);
         String result = sb.toString().replaceAll("-$", "");
         return result + "-" + (System.currentTimeMillis() % 10000);
     }

@@ -16,7 +16,7 @@
   <div id="article-render-target" class="article-body markdown-body"><p class="text-muted">正在加载正文…</p></div>
   <noscript>请启用 JavaScript 查看 Markdown 正文。</noscript>
   <footer class="article-footer">
-    <div class="article-tags"><span th:each="tag : ${article.tagIds}"><i class="bi bi-tag" aria-hidden="true"></i> [[${tag}]]</span></div>
+    <div class="article-tags"><span th:each="tag : ${tagNames}"><i class="bi bi-tag" aria-hidden="true"></i> [[${tag}]]</span></div>
     <a th:href="@{/}"><i class="bi bi-arrow-left" aria-hidden="true"></i> 返回首页</a>
   </footer>
 </article>

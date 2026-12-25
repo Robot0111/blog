@@ -142,25 +142,100 @@
     }
     const imageElement = document.getElementById('imageModal');
     const imageModal = bootstrap.Modal.getOrCreateInstance(imageElement);
+    const imageFile = document.getElementById('image-file');
+    const imageUrl = document.getElementById('image-url');
+    const imageSubmit = document.getElementById('image-submit');
     let imageSelection;
-    imageElement.addEventListener('shown.bs.modal', () => document.getElementById('image-url').focus());
-    document.getElementById('image-form').addEventListener('submit', event => {
-        event.preventDefault();
-        if (!imageSelection) return;
-        const error = document.getElementById('image-error');
+    imageElement.addEventListener('shown.bs.modal', () => imageUrl.focus());
+    imageElement.addEventListener('hidden.bs.modal', () => { imageSelection = null; });
+    // A chosen file takes precedence over the address field.
+    imageFile.addEventListener('change', () => { imageUrl.disabled = imageFile.files.length > 0; });
+    function linkedImage() {
         let url;
         try {
-            url = new URL(document.getElementById('image-url').value.trim());
+            url = new URL(imageUrl.value.trim());
             if (!['https:', 'http:'].includes(url.protocol)) throw new Error();
-        } catch (_) { error.textContent = '请输入有效的 HTTP 或 HTTPS 图片地址。'; return; }
+        } catch (_) { throw new Error('请输入有效的 HTTP 或 HTTPS 图片地址。'); }
+        return url.href.replace(/[()<>]/g, char => '%' + char.charCodeAt(0).toString(16));
+    }
+    async function uploadedImage(file) {
+        const result = await upload(file);
+        if (!result.image) throw new Error('浏览器无法显示这种格式的图片，请转换为 PNG、JPG 等格式。');
+        return result.url;
+    }
+    document.getElementById('image-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        const selection = imageSelection;
+        if (!selection || imageSubmit.disabled) return;
+        const error = document.getElementById('image-error');
+        const file = imageFile.files[0];
+        let source;
+        error.textContent = '';
+        imageSubmit.disabled = true;
+        if (file) imageSubmit.textContent = '正在上传…';
+        try { source = file ? await uploadedImage(file) : linkedImage(); }
+        catch (reason) { if (imageSelection === selection) error.textContent = reason.message; return; }
+        finally { imageSubmit.disabled = false; imageSubmit.textContent = '插入'; }
+        if (imageSelection !== selection) return; // The dialog was closed during the upload.
         const alt = document.getElementById('image-alt').value.replace(/[\\[\]]/g, '\\$&');
-        const source = url.href.replace(/[()<>]/g, char => '%' + char.charCodeAt(0).toString(16));
-        editor.setSelectionRange(imageSelection.start, imageSelection.end);
+        editor.setSelectionRange(selection.start, selection.end);
         const markdown = '![' + alt + '](' + source + ')';
         insertBlock(markdown, markdown.length, 0);
         imageModal.hide();
         imageSelection = null;
     });
+    const filePicker = document.getElementById('file-picker');
+    const maxUploadBytes = Number(workspace.dataset.maxUploadBytes);
+    let uploads = 0;
+    async function upload(file) {
+        if (!file.size) throw new Error('文件是空的');
+        if (file.size > maxUploadBytes) throw new Error('超过 ' + Math.floor(maxUploadBytes / 1048576) + ' MB 的大小上限');
+        const body = new FormData();
+        body.append('file', file);
+        uploads++;
+        try {
+            return await requestJson('/api/files', { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body });
+        } finally { uploads--; }
+    }
+    // Picked, pasted and dropped files: images are embedded, anything else becomes a download link.
+    async function insertFiles(files) {
+        if (loading || !renderer || !files.length) return;
+        const links = [], failures = [];
+        for (const [index, file] of files.entries()) {
+            message('正在上传 ' + file.name + (files.length > 1 ? '（' + (index + 1) + '/' + files.length + '）' : '') + '…');
+            try {
+                const result = await upload(file);
+                links.push((result.image ? '!' : '') + '[' + file.name.replace(/[\\`*_[\]<>~^=+$]/g, '\\$&') + '](' + result.url + ')');
+            } catch (error) { failures.push(file.name + '：' + error.message); }
+        }
+        // Changing the text during IME composition would break the user's input.
+        if (composing) await new Promise(resolve => editor.addEventListener('compositionend', resolve, { once: true }));
+        if (links.length) {
+            // The user may have kept typing; insert at the current cursor without replacing a selection.
+            editor.setSelectionRange(editor.selectionEnd, editor.selectionEnd);
+            const markdown = links.join('\n\n');
+            insertBlock(markdown, markdown.length, 0);
+        }
+        message(failures.length ? '上传失败：' + failures.join('；') : '', failures.length > 0);
+    }
+    filePicker.addEventListener('change', () => {
+        const files = [...filePicker.files];
+        filePicker.value = ''; // Allow picking the same file again.
+        insertFiles(files);
+    });
+    editor.addEventListener('paste', event => {
+        const { files, types } = event.clipboardData;
+        // Office apps put a picture next to the copied text; keep the text in that case.
+        if (!files.length || (types.includes('text/plain') && types.includes('text/html'))) return;
+        event.preventDefault();
+        insertFiles([...files]);
+    });
+    // Cover the whole workspace, otherwise a file dropped beside the editor replaces the page.
+    ['dragover', 'drop'].forEach(type => workspace.addEventListener(type, event => {
+        if (!event.dataTransfer.types.includes('Files') || event.target.closest('.modal')) return;
+        event.preventDefault();
+        if (type === 'drop') insertFiles([...event.dataTransfer.files]);
+    }));
     function action(name, button) {
         if (loading || !renderer) return;
         const wrappers = { bold: ['**','**'], italic: ['*','*'], strike: ['~~','~~'], 'inline-code': ['`','`'], link: ['[','](https://)'] };
@@ -182,11 +257,13 @@
         if (name === 'image') {
             imageSelection = { start: editor.selectionStart, end: editor.selectionEnd };
             document.getElementById('image-form').reset();
+            imageUrl.disabled = false;
             document.getElementById('image-alt').value = editor.value.slice(imageSelection.start, imageSelection.end);
             document.getElementById('image-error').textContent = '';
             imageModal.show();
             return;
         }
+        if (name === 'file') return filePicker.click();
         if (name === 'task') return prefixLines('- [ ] ');
         if (name === 'undo') return restore(-1);
         if (name === 'redo') return restore(1);
@@ -325,7 +402,7 @@
         finally { saving = false; confirmButton.disabled = saveButton.disabled = false; updateState(); }
     });
     window.addEventListener('beforeunload', event => {
-        if (dirty()) { event.preventDefault(); event.returnValue = ''; }
+        if (dirty() || uploads) { event.preventDefault(); event.returnValue = ''; }
     });
     async function initialize() {
         editor.disabled = saveButton.disabled = true;

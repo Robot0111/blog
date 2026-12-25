@@ -28,7 +28,7 @@ public class ArticleRepository {
         String title = extractTitle(contentMd);
 
         // --- 2. 自动生成摘要 ---
-        String summary = extractSummary(contentMd);
+        String summary = extractSummary(contentMd, title);
         long articleId;
         // --- 3. 自动生成 SubUrl (例如：my-first-blog-171123456) ---
         String subUrl = PinyinUtils.toSlug(title); // 转换为拼音 slug
@@ -100,9 +100,14 @@ public class ArticleRepository {
     }
 
     // 提取第一段作为摘要
-    private String extractSummary(String md) {
-        // 移除 #, **, > 等 Markdown 符号
-        String plain = md.replaceAll("(?m)^#+\\s+", "").replaceAll("[\\*`>]", "").trim();
+    private String extractSummary(String md, String title) {
+        // 移除图片，链接只留文字，再移除转义符和 #, **, > 等 Markdown 符号
+        String plain = md.replaceAll("!\\[.*?]\\([^)]*\\)", "")
+                .replaceAll("\\[([^\\[\\]]*)]\\([^)]*\\)", "$1")
+                .replaceAll("\\\\(?=\\p{Punct})", "")
+                .replaceAll("(?m)^#+\\s+", "").replaceAll("[\\*`>]", "").trim();
+        // summary 列非空，而 Oracle 把空字符串当作 NULL，只有图片的文章用标题代替
+        if (plain.isEmpty()) return title;
         String firstLine = plain.split("\\n")[0];
         return firstLine.length() > 150 ? firstLine.substring(0, 150) : firstLine;
     }

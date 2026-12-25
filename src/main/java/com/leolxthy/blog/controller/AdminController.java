@@ -1,8 +1,10 @@
 package com.leolxthy.blog.controller;
 
 import com.leolxthy.blog.entity.TableColumn;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
@@ -12,6 +14,20 @@ import java.util.List;
 @Controller
 @RequestMapping("/admin")
 public class AdminController {
+
+    private final DataSize maxUploadSize;
+
+    public AdminController(@Value("${spring.servlet.multipart.max-file-size}") DataSize maxUploadSize) {
+        this.maxUploadSize = maxUploadSize;
+    }
+
+    // 写文章页面
+    @GetMapping
+    public String editor(Model model) {
+        // 前端据此在上传前检查大小，避免传完才报错
+        model.addAttribute("maxUploadBytes", maxUploadSize.toBytes());
+        return "admin";
+    }
 
     // 分类管理入口
     @GetMapping("/categories")

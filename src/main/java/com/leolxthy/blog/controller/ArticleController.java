@@ -41,7 +41,7 @@ public class ArticleController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "15") int size,
             @RequestParam(required = false) String keyword) {
-        return ResponseEntity.ok(articleRepository.findPage(page, size, keyword));
+        return ResponseEntity.ok(articleRepository.findPage(page, size, keyword, false));
     }
 
     // 删除文章（逻辑删除）

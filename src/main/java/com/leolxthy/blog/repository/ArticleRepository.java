@@ -7,6 +7,9 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.StandardCharsets;
 import java.sql.PreparedStatement;
 import java.time.LocalDate;
 import java.util.*;
@@ -15,6 +18,10 @@ import java.util.regex.Pattern;
 
 @Repository
 public class ArticleRepository {
+
+    /** blog_article.status：已发布 */
+    public static final int PUBLISHED = 1;
+    private static final int TITLE_MAX_BYTES = 200; // title 列为 VARCHAR2(200 BYTE)
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -25,7 +32,7 @@ public class ArticleRepository {
     @Transactional
     public Long saveArticle(Long id,String contentMd, String contentHtml, Integer categoryId, List<Integer> tagIds) {
         // --- 1. 自动解析标题 ---
-        String title = extractTitle(contentMd);
+        String title = fitTitle(extractTitle(contentMd));
 
         // --- 2. 自动生成摘要 ---
         String summary = extractSummary(contentMd, title);
@@ -48,7 +55,7 @@ public class ArticleRepository {
                 ps.setString(4, contentMd);
                 ps.setString(5, contentHtml);
                 ps.setObject(6, categoryId);
-                ps.setInt(7, 1); // 默认发布状态
+                ps.setInt(7, PUBLISHED); // 默认发布状态
                 return ps;
             }, keyHolder);
 
@@ -99,25 +106,39 @@ public class ArticleRepository {
         return "未命名文章_" + LocalDate.now();
     }
 
+    // 过长的标题按字节截断，正文里仍保留完整标题
+    private static String fitTitle(String title) {
+        if (title.getBytes(StandardCharsets.UTF_8).length <= TITLE_MAX_BYTES) return title;
+        String ellipsis = "…";
+        int room = TITLE_MAX_BYTES - ellipsis.getBytes(StandardCharsets.UTF_8).length;
+        CharBuffer characters = CharBuffer.wrap(title);
+        StandardCharsets.UTF_8.newEncoder().encode(characters, ByteBuffer.allocate(room), true);
+        return title.substring(0, characters.position()) + ellipsis;
+    }
+
     // 提取第一段作为摘要
     private String extractSummary(String md, String title) {
-        // 移除图片，链接只留文字，再移除转义符和 #, **, > 等 Markdown 符号
-        String plain = md.replaceAll("!\\[.*?]\\([^)]*\\)", "")
-                .replaceAll("\\[([^\\[\\]]*)]\\([^)]*\\)", "$1")
+        // 跳过代码块、标题、分隔线和图片，链接只留文字，再移除转义符和 **, > 等 Markdown 符号
+        String plain = md.replaceAll("(?ms)^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\\1[`~]*[ \t]*$|\\z)", "")
+                .replaceAll("(?m)^ {0,3}#{1,6}[ \t].*$", "")
+                .replaceAll("(?m)^[ \t]*[-*_][-*_ \t]{2,}$", "")
+                .replaceAll("!\\[.*?]\\([^)]*\\)", "")
+                .replaceAll("\\[([^\\[\\]\\\\]*(?:\\\\.[^\\[\\]\\\\]*)*)]\\([^)]*\\)", "$1")
                 .replaceAll("\\\\(?=\\p{Punct})", "")
-                .replaceAll("(?m)^#+\\s+", "").replaceAll("[\\*`>]", "").trim();
-        // summary 列非空，而 Oracle 把空字符串当作 NULL，只有图片的文章用标题代替
+                .replaceAll("[\\*`>]", "").trim();
+        // summary 列非空，而 Oracle 把空字符串当作 NULL，没有文字段落的文章用标题代替
         if (plain.isEmpty()) return title;
         String firstLine = plain.split("\\n")[0];
         return firstLine.length() > 150 ? firstLine.substring(0, 150) : firstLine;
     }
 
     // 1. 分页查询（关联分类表获取名称）
-    public Map<String, Object> findPage(int page, int size, String keyword) {
+    public Map<String, Object> findPage(int page, int size, String keyword, boolean publishedOnly) {
         int offset = (page - 1) * size;
         // 搜索逻辑：匹配标题或摘要
         String baseSql = "FROM blog_article a LEFT JOIN blog_category c ON a.category_id = c.id " +
-                "WHERE a.is_deleted = 0 AND (a.title LIKE ? OR a.summary LIKE ?)";
+                "WHERE a.is_deleted = 0 AND (a.title LIKE ? OR a.summary LIKE ?)" +
+                (publishedOnly ? " AND a.status = " + PUBLISHED : "");
         String searchKey = "%" + (keyword == null ? "" : keyword) + "%";
 
         // 查总数
@@ -161,6 +182,12 @@ public class ArticleRepository {
         article.put("tagIds", tagIds);
 
         return article;
+    }
+
+    // 文章页展示用的标签名称
+    public List<String> findTagNames(Long articleId) {
+        return jdbcTemplate.queryForList("SELECT t.name FROM blog_article_tag r JOIN blog_tag t ON t.id = r.tag_id " +
+                "WHERE r.article_id = ? ORDER BY t.id", String.class, articleId);
     }
 }
 
